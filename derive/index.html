@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dérive</title>
+<meta name="description" content="A drift through a city that doesn't exist. Follow the rules, bend them, or refuse them.">
+<style>
+:root{--paper:#f2ede3;--ink:#1d1b18;--red:#d42f1e;--muted:#6f675d;--line:#cfc6b6;--card:#fbf8f2}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+button{font:inherit;color:inherit}
+#app{max-width:1180px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:14px;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+header b{color:var(--red);font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:18px;align-items:start}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+#mapwrap{position:relative;aspect-ratio:1/1;border:2px solid var(--ink);background:var(--paper);max-height:calc(100vh - 90px);margin:0 auto;width:100%}
+#map{width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation}
+#where{position:absolute;left:10px;top:10px;background:var(--card);border:1.5px solid var(--ink);padding:6px 10px;font-size:12px;letter-spacing:.06em;pointer-events:none;max-width:70%}
+#where em{font-style:normal;color:var(--muted)}
+#rulecard{background:var(--ink);color:var(--paper);padding:14px 16px 12px;transform:rotate(-.6deg);transition:transform .25s}
+#rulecard.flip{transform:rotate(-.6deg) scaleY(.05)}
+.k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.75;display:flex;justify-content:space-between}
+#ruletext{font-family:Georgia,"Times New Roman",serif;font-size:25px;line-height:1.15;margin:8px 0 4px}
+#rulenote{font-size:12px;opacity:.8;min-height:1em}
+#options{margin-top:6px}
+.opt{display:grid;grid-template-columns:26px 1fr;gap:3px 10px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--ink);padding:10px 12px;margin-top:8px;cursor:pointer;transition:box-shadow .12s,transform .12s}
+.opt:hover,.opt:focus-visible{background:#fff;outline:none;box-shadow:4px 4px 0 var(--red);transform:translate(-1px,-1px)}
+.opt:disabled{opacity:.5;cursor:default;box-shadow:none;transform:none}
+.num{grid-row:span 3;font-size:20px;font-weight:700;color:var(--red);line-height:1}
+.dir{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.desc{font-family:Georgia,"Times New Roman",serif;font-size:16px;line-height:1.3}
+.meta{font-size:12px;color:var(--muted)}
+.chip{display:inline-block;width:10px;height:10px;border:1px solid var(--ink);vertical-align:-1px;margin:0 3px 0 8px}
+.snd{letter-spacing:-1px}
+#actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{background:transparent;border:1.5px solid var(--ink);padding:8px 12px;cursor:pointer;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.primary:hover{background:var(--ink);border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default;background:transparent;color:var(--ink)}
+#log{margin-top:14px;font-size:12px;color:var(--muted);max-height:170px;overflow:auto;border-top:1px dashed var(--line);padding-top:8px;line-height:1.5}
+#log div.new{color:var(--ink)}
+#log .ok{color:var(--ink)} #log .no{color:var(--red)}
+.overlay{position:fixed;inset:0;background:var(--paper);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto;z-index:5}
+.hidden{display:none!important}
+#intro .box{max-width:560px;margin:auto 0}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:72px;margin:0 0 4px;font-weight:normal;font-style:italic;line-height:1}
+.sub{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:22px}
+.lede{font-family:Georgia,"Times New Roman",serif;font-size:18px;line-height:1.5}
+.lede p{margin:0 0 14px}
+.fine{font-size:12px;color:var(--muted);margin-top:18px}
+#end .wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:22px;max-width:1180px;width:100%;margin:auto 0}
+@media (max-width:820px){#end .wrap{grid-template-columns:1fr}}
+#naked{width:100%;aspect-ratio:1/1;border:2px solid var(--ink);display:block;background:var(--paper)}
+#stats h2{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:normal;font-size:40px;margin:0}
+#stats dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px;margin:16px 0}
+#stats dt{color:var(--muted)}
+#stats dd{margin:0}
+#reading{font-family:Georgia,"Times New Roman",serif;font-size:17px;line-height:1.45;border-left:3px solid var(--red);padding-left:12px}
+#reading p{margin:0 0 8px}
+#places{font-size:12px;line-height:1.7;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span><b>Clumsy Horse</b> · Game 01 · Dérive</span><span id="seedlabel"></span></header>
+  <main>
+    <div id="mapwrap"><canvas id="map" aria-label="Map of the city"></canvas><div id="where"></div></div>
+    <aside>
+      <div id="rulecard">
+        <div class="k"><span>Rule</span><span id="rulecount"></span></div>
+        <div id="ruletext"></div>
+        <div id="rulenote"></div>
+      </div>
+      <div id="options"></div>
+      <div id="actions">
+        <button class="btn" id="refuse" title="Shortcut: R">Refuse this rule</button>
+        <button class="btn" id="stop" title="Shortcut: S" disabled>Stop drifting</button>
+      </div>
+      <div id="log" aria-live="polite"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="intro" class="overlay">
+  <div class="box">
+    <h1>Dérive</h1>
+    <div class="sub">A drift through a city that doesn't exist</div>
+    <div class="lede">
+      <p>Most of the time we move through a city for a reason: to get to work, to buy something, to get home.</p>
+      <p>A dérive is a walk without those reasons. You let the streets and their moods pull you along, and you notice where they take you.</p>
+      <p>You'll be handed rules. Follow them, bend them, or refuse them. Stop whenever you like, and you'll get a map of where you went.</p>
+    </div>
+    <div id="actions" style="margin-top:22px">
+      <button class="btn primary" id="begin">Begin drifting</button>
+      <button class="btn" id="newcity">Different city</button>
+    </div>
+    <div class="fine" id="introseed"></div>
+  </div>
+</div>
+
+<div id="end" class="overlay hidden">
+  <div class="wrap">
+    <canvas id="naked" aria-label="Your drift, as a psychogeographic map"></canvas>
+    <div id="stats">
+      <h2>Where you went</h2>
+      <dl id="dl"></dl>
+      <div id="reading"></div>
+      <div id="places"></div>
+      <div id="actions" style="margin-top:18px">
+        <button class="btn primary" id="download">Save map</button>
+        <button class="btn" id="again">Drift this city again</button>
+        <button class="btn" id="fresh">New city</button>
+        <button class="btn" id="share">Copy link to this city</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+let SEED = parseInt(params.get('seed'), 10);
+if (!(SEED > 0)) SEED = 1000 + Math.floor(Math.random() * 8999);
+
+const W = 800, H = 800, COLS = 11, ROWS = 11, MARGIN = 70;
+const CELL = (W - 2 * MARGIN) / (COLS - 1);
+const PAPER = '#f2ede3', INK = '#1d1b18', RED = '#d42f1e', CARD = '#fbf8f2';
+const FOG_R = 92;
+
+const COLOR_HEX = {red:'#c9342a',yellow:'#e0b532',orange:'#e07b2f',white:'#f7f5ef',blue:'#3f6fb5',grey:'#8a8a8a',green:'#4f8a3c',purple:'#7a5aa6',black:'#222222',gold:'#c9a227'};
+const ALL_COLORS = Object.keys(COLOR_HEX);
+const OBJECTS = ['door','car','scarf','set of shutters','bicycle','sign','umbrella','van','bench','pot of flowers','awning','kite caught in a wire'];
+
+const TYPES = {
+  market:{tint:[232,180,76],mood:'crowded',names:['The Stalls','Bazaar Row','Saturday Lots'],colors:['red','yellow','orange'],sound:.75,
+    things:['a fruit stand','a man selling batteries','crates of oranges','a radio playing to nobody','a fishmonger hosing the pavement','a tarp snapping in the wind','two aunties arguing about tomatoes']},
+  residential:{tint:[205,186,160],mood:'hushed',names:['Low Terraces','The Porches','Quiet Numbers'],colors:['white','blue','yellow'],sound:.2,
+    things:['a porch with three empty chairs','a cat on a windowsill','wind chimes','a kid’s bike on its side','laundry on a line','a dog behind a fence','a sprinkler ticking']},
+  industrial:{tint:[170,170,180],mood:'grinding',names:['Dock Sheds','The Works','Pallet Yards'],colors:['grey','orange','red'],sound:.65,
+    things:['a loading dock','a forklift backing up, beeping','a padlocked gate','rusted rail spurs','a mural half painted over','a humming transformer','a smell of hot metal']},
+  park:{tint:[160,196,143],mood:'open',names:['The Commons','Long Meadow','Pine Square'],colors:['green','yellow'],sound:.15,
+    things:['a bench facing nothing','an oak with a rope swing','geese on the path','a drinking fountain','tall grass nobody mows','a chess game in progress','a man practicing trumpet, badly']},
+  church:{tint:[191,179,217],mood:'solemn',names:['Bell Quarter','Old Parish','Saint Nobody'],colors:['white','purple','red'],sound:.35,
+    things:['a bell ringing the hour','a stone stair worn in the middle','a shuttered chapel','candles behind glass','a cemetery wall','a choir practicing','a bell tower with pigeons']},
+  rail:{tint:[190,165,140],mood:'thundering',names:['The Cut','Switchyard','Under the Trestle'],colors:['grey','black','orange'],sound:.9,
+    things:['a freight train passing','a tunnel that echoes','a chain-link fence','a signal light turning green','graffiti along the embankment','a footbridge over the tracks','a puddle that shivers when trains go by']},
+  water:{tint:[155,191,214],mood:'slow',names:['Canal Side','The Locks','Wet Edge'],colors:['blue','green','grey'],sound:.3,
+    things:['the canal, slow and brown','a lock gate dripping','a heron standing still','a houseboat full of plants','a fisherman with no fish','reflections of the far bank','a rope tied to nothing']},
+  spectacle:{tint:[242,167,195],mood:'bright',names:['Plaza Lumière','The Galleria','Brand Mile'],colors:['red','gold','white'],sound:.7,
+    things:['a screen selling a better you','a SALE banner that never comes down','a mall entrance breathing cold air','a mascot handing out coupons','a billboard of a beach','a line outside a phone store','a fountain that plays music on the hour']}
+};
+
+/* ---------- seeded randomness ---------- */
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function shuffle(arr, r){for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const hash=k=>{const s=Math.sin(k*12.9898+78.233)*43758.5453;return s-Math.floor(s);};
+
+/* ---------- city generation ---------- */
+let city;
+function genCity(seed){
+  const r = rng(seed);
+  const pick = a => a[Math.floor(r()*a.length)];
+  const nodes = [];
+  for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
+    const jit = CELL*0.42;
+    nodes.push({id:nodes.length,i,j,x:MARGIN+i*CELL+(r()-.5)*jit,y:MARGIN+j*CELL+(r()-.5)*jit,edges:[]});
+  }
+  const nid=(i,j)=>j*COLS+i;
+  let edges=[];
+  const add=(a,b)=>edges.push({id:edges.length,a,b});
+  for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
+    if(i<COLS-1) add(nid(i,j),nid(i+1,j));
+    if(j<ROWS-1) add(nid(i,j),nid(i,j+1));
+    if(i<COLS-1&&j<ROWS-1&&r()<0.08){ if(r()<.5) add(nid(i,j),nid(i+1,j+1)); else add(nid(i+1,j),nid(i,j+1)); }
+  }
+  // knock out streets, keeping the city connected
+  const alive=new Set(edges.map(e=>e.id));
+  const deg=new Array(nodes.length).fill(0); edges.forEach(e=>{deg[e.a]++;deg[e.b]++;});
+  const connected=()=>{
+    const adj=nodes.map(()=>[]); edges.forEach(e=>{if(alive.has(e.id)){adj[e.a].push(e.b);adj[e.b].push(e.a);}});
+    const seen=new Set([0]); const q=[0];
+    while(q.length){const n=q.pop(); for(const m of adj[n]) if(!seen.has(m)){seen.add(m);q.push(m);}}
+    return seen.size===nodes.length;
+  };
+  const order=shuffle(edges.map(e=>e.id),r);
+  const target=Math.floor(edges.length*0.17); let removed=0;
+  for(const id of order){
+    if(removed>=target) break;
+    const e=edges[id]; if(deg[e.a]<=2||deg[e.b]<=2) continue;
+    alive.delete(id);
+    if(connected()){deg[e.a]--;deg[e.b]--;removed++;} else alive.add(id);
+  }
+  edges=edges.filter(e=>alive.has(e.id)); edges.forEach((e,k)=>e.id=k);
+
+  // districts: "unities of ambiance"
+  const keys=shuffle(Object.keys(TYPES).filter(k=>k!=='spectacle'),r).slice(0,5); keys.push('spectacle'); shuffle(keys,r);
+  const districts=[];
+  for(const key of keys){
+    let best=null;
+    for(let t=0;t<40;t++){
+      const p={x:MARGIN+r()*(W-2*MARGIN),y:MARGIN+r()*(H-2*MARGIN)};
+      const md=Math.min(...districts.map(d=>dist(d,p)),9999);
+      if(!best||md>best.md) best={...p,md};
+      if(md>220) break;
+    }
+    const T=TYPES[key];
+    districts.push({key,type:T,name:pick(T.names),x:best.x,y:best.y,nodes:[]});
+  }
+  const s1=r()*10,s2=r()*10;
+  const field=(x,y)=>{
+    const wx=x+42*(Math.sin(x/97+s1)*Math.cos(y/131-s2)+.5*Math.sin((x+y)/71+s2));
+    const wy=y+42*(Math.cos(y/89+s2)*Math.sin(x/117+s1)+.5*Math.cos((x-y)/83+s1));
+    let bi=0,bd=1e9; districts.forEach((d,k)=>{const dd=(d.x-wx)**2+(d.y-wy)**2; if(dd<bd){bd=dd;bi=k;}});
+    return bi;
+  };
+  nodes.forEach(n=>{n.d=field(n.x,n.y); districts[n.d].nodes.push(n.id);});
+
+  edges.forEach(e=>{
+    const A=nodes[e.a],B=nodes[e.b];
+    e.d=field((A.x+B.x)/2,(A.y+B.y)/2);
+    const T=districts[e.d].type;
+    e.len=dist(A,B);
+    e.thing=pick(T.things);
+    e.color = r()<.5 ? pick(T.colors) : (r()<.25 ? pick(ALL_COLORS) : null);
+    e.object=pick(OBJECTS);
+    e.sound=clamp(T.sound+(r()-.5)*.45);
+    e.stranger=r()<.1;
+    e.ad=districts[e.d].key==='spectacle';
+    A.edges.push(e.id); B.edges.push(e.id);
+  });
+  const findSeed=key=>districts.find(d=>d.key===key)||null;
+  return {seed,nodes,edges,districts,field,church:findSeed('church'),water:findSeed('water'),spectacle:findSeed('spectacle'),canvas:renderCity(nodes,edges,districts,field)};
+}
+
+function renderCity(nodes,edges,districts,field){
+  const S=2, c=document.createElement('canvas'); c.width=W*S; c.height=H*S;
+  const g=c.getContext('2d'); g.scale(S,S);
+  // district tints, low-res then smoothed
+  const R=4, fw=W/R, fh=H/R, small=document.createElement('canvas'); small.width=fw; small.height=fh;
+  const sg=small.getContext('2d'), img=sg.createImageData(fw,fh);
+  const base=[242,237,227];
+  for(let y=0;y<fh;y++)for(let x=0;x<fw;x++){
+    const d=districts[field(x*R+R/2,y*R+R/2)], t=d.type.tint, k=(y*fw+x)*4, m=.42;
+    const grain=(hash(x*313+y*7)-.5)*10;
+    img.data[k]=base[0]*(1-m)+t[0]*m+grain; img.data[k+1]=base[1]*(1-m)+t[1]*m+grain; img.data[k+2]=base[2]*(1-m)+t[2]*m+grain; img.data[k+3]=255;
+  }
+  sg.putImageData(img,0,0);
+  g.imageSmoothingEnabled=true; g.drawImage(small,0,0,W,H);
+  // streets: ink casing, paper fill
+  g.lineCap='round'; g.lineJoin='round';
+  const stroke=(w,col)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();edges.forEach(e=>{const A=nodes[e.a],B=nodes[e.b];g.moveTo(A.x,A.y);g.lineTo(B.x,B.y);});g.stroke();};
+  stroke(11,INK); stroke(7.5,'#faf7f0');
+  // small marks: colored things, ads
+  edges.forEach(e=>{
+    const A=nodes[e.a],B=nodes[e.b],dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy),px=-dy/L,py=dx/L;
+    if(e.color){const t=.32;g.fillStyle=COLOR_HEX[e.color];g.strokeStyle=INK;g.lineWidth=.8;g.beginPath();g.arc(A.x+dx*t+px*10,A.y+dy*t+py*10,3.3,0,Math.PI*2);g.fill();g.stroke();}
+    if(e.ad){const t=.66,x=A.x+dx*t-px*11,y=A.y+dy*t-py*11;g.fillStyle=INK;g.fillRect(x-6,y-3.5,12,7);g.fillStyle='#f2a7c3';g.fillRect(x-4.5,y-2,9,4);}
+  });
+  // intersections
+  g.fillStyle='#faf7f0'; nodes.forEach(n=>{g.beginPath();g.arc(n.x,n.y,3.2,0,Math.PI*2);g.fill();});
+  return c;
+}
+
+/* ---------- rules ---------- */
+const towards=(seedPt)=>(o,s)=>o.filter(x=>dist(city.nodes[x.other],seedPt)<dist(city.nodes[s.node],seedPt)-1);
+const RULES=[
+  {id:'red',text:'Follow anything red.',judge:o=>o.filter(x=>x.e.color==='red')},
+  {id:'yellow',text:'Wherever there is yellow, go there.',judge:o=>o.filter(x=>x.e.color==='yellow'||x.e.color==='gold')},
+  {id:'loud',text:'Turn toward the loudest corner.',judge:o=>{const m=Math.max(...o.map(x=>x.e.sound));return o.filter(x=>x.e.sound>=m-.04);}},
+  {id:'quiet',text:'Go where it is quietest.',judge:o=>{const m=Math.min(...o.map(x=>x.e.sound));return o.filter(x=>x.e.sound<=m+.04);}},
+  {id:'left',text:'Always turn left.',judge:(o,s)=>s.heading===null?'any':o.filter(x=>x.turn<-30&&x.turn>-150)},
+  {id:'right',text:'Turn right. Then right again.',judge:(o,s)=>s.heading===null?'any':o.filter(x=>x.turn>30&&x.turn<150)},
+  {id:'nostraight',text:'Never go straight.',judge:(o,s)=>s.heading===null?'any':o.filter(x=>Math.abs(x.turn)>30)},
+  {id:'stranger',text:'Follow a stranger.',judge:o=>o.filter(x=>x.e.stranger)},
+  {id:'noads',text:'Walk away from every advertisement.',judge:(o,s)=>o.filter(x=>!x.e.ad&&dist(city.nodes[x.other],city.spectacle)>dist(city.nodes[s.node],city.spectacle))},
+  {id:'new',text:'Never walk the same street twice.',judge:(o,s)=>o.filter(x=>!s.walked.has(x.e.id))},
+  {id:'edge',text:'Head for the edge of the city.',judge:(o,s)=>{const C={x:W/2,y:H/2};return o.filter(x=>dist(city.nodes[x.other],C)>dist(city.nodes[s.node],C));}},
+  {id:'green',text:'Avoid anything green.',judge:o=>o.filter(x=>x.e.color!=='green'&&city.districts[x.e.d].key!=='park')},
+  {id:'least',text:'Take the street you would least choose.',judge:()=>'honor'},
+  {id:'air',text:'Go where the air changes.',judge:(o,s)=>o.filter(x=>city.nodes[x.other].d!==city.nodes[s.node].d||x.e.d!==city.nodes[s.node].d)},
+  {id:'bells',requires:'church',text:'Go toward the bells.',judge:(o,s)=>towards(city.church)(o,s)},
+  {id:'water',requires:'water',text:'Find the water.',judge:(o,s)=>towards(city.water)(o,s)},
+  {id:'linger',text:'Go back the way you came, once.',judge:(o,s)=>s.prev===null?'any':o.filter(x=>x.other===s.prev)},
+];
+
+/* ---------- game state ---------- */
+let S;
+function newGame(){
+  const r=Math.random;
+  const interior=city.nodes.filter(n=>n.i>1&&n.i<COLS-2&&n.j>1&&n.j<ROWS-2);
+  const start=interior[Math.floor(r()*interior.length)].id;
+  S={node:start,prev:null,heading:null,path:[start],segs:[],walked:new Map(),seen:new Set([start]),
+     rule:null,ruleLeft:0,obeyed:0,broke:0,free:0,honor:0,refusals:0,steps:0,blocks:0,soundSum:0,
+     districtSeq:[city.nodes[start].d],moving:null,over:false,ruleHistory:[]};
+  $('#log').innerHTML='';
+  drawRule(true);
+  log(`You arrive in <b>${city.districts[city.nodes[start].d].name}</b>.`);
+  refresh();
+}
+function drawRule(first){
+  const deck=RULES.filter(x=>!x.requires||city[x.requires]).filter(x=>!S.rule||x.id!==S.rule.id).filter(x=>!first||!['left','right','nostraight','linger'].includes(x.id));
+  const rule=deck[Math.floor(Math.random()*deck.length)];
+  const card=$('#rulecard');
+  const apply=()=>{S.rule=rule;S.ruleLeft=3+Math.floor(Math.random()*4);S.ruleHistory.push(rule.id);refresh();};
+  if(first){apply();return;}
+  card.classList.add('flip'); setTimeout(()=>{apply();card.classList.remove('flip');},180);
+}
+function options(){
+  const n=city.nodes[S.node];
+  const opts=n.edges.map(eid=>{
+    const e=city.edges[eid], other=e.a===S.node?e.b:e.a, B=city.nodes[other];
+    const ang=Math.atan2(B.y-n.y,B.x-n.x)*180/Math.PI;
+    let turn=S.heading===null?0:((ang-S.heading+540)%360)-180;
+    return {e,other,ang,turn};
+  });
+  if(S.heading===null) opts.sort((a,b)=>bearing(a.ang)-bearing(b.ang)); else opts.sort((a,b)=>a.turn-b.turn);
+  return opts;
+}
+function bearing(ang){return ((ang+90)%360+360)%360;}
+function compass(ang){return ['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing(ang)/45)%8];}
+function turnLabel(o){
+  if(S.heading===null) return 'head';
+  const t=o.turn, a=Math.abs(t);
+  if(a<=25) return 'straight on';
+  if(a>=150) return 'back the way you came';
+  if(t<0) return a<60?'bear left':'left';
+  return a<60?'bear right':'right';
+}
+function bars(v){const n=Math.round(v*5);return '▮'.repeat(n)+'▯'.repeat(5-n);}
+function soundWord(v){return v>.8?'roaring':v>.6?'loud':v>.4?'murmuring':v>.2?'quiet':'silent';}
+
+function refresh(){
+  const d=city.districts[city.nodes[S.node].d];
+  $('#where').innerHTML=`${d.name.toUpperCase()} <em>· ${d.type.mood}</em>`;
+  $('#ruletext').textContent=S.rule.text;
+  $('#rulecount').textContent=`${S.ruleLeft} more turn${S.ruleLeft===1?'':'s'}`;
+  const opts=options(), j=S.rule.judge(opts,S);
+  $('#rulenote').textContent = j==='honor'?'Only you know if you obeyed.' : j==='any'?'Any way works, to begin.' : j.length===0?'Nothing here fits. Go anywhere.':'';
+  const box=$('#options'); box.innerHTML='';
+  opts.forEach((o,k)=>{
+    const e=o.e, b=document.createElement('button'); b.className='opt';
+    const nd=city.districts[city.nodes[o.other].d];
+    let desc=e.thing;
+    if(e.color) desc+=`; a ${e.color} ${e.object}`;
+    if(e.stranger) desc+=`. Someone in a long coat is walking this way.`;
+    const changes=nd!==d?` · <i>the air changes</i>`:'';
+    const walked=S.walked.get(e.id)?` · walked ${S.walked.get(e.id)}×`:'';
+    b.innerHTML=`<span class="num">${k+1}</span><span class="dir">${turnLabel(o)} · ${compass(o.ang)}</span><span class="desc">${desc}</span><span class="meta"><span class="snd">${bars(e.sound)}</span> ${soundWord(e.sound)}${e.color?`<span class="chip" style="background:${COLOR_HEX[e.color]}"></span>${e.color}`:''}${changes}${walked}</span>`;
+    b.onclick=()=>choose(o);
+    b.disabled=!!S.moving;
+    box.appendChild(b);
+  });
+  $('#stop').disabled=S.steps<3;
+  $('#seedlabel').textContent=`City № ${city.seed}`;
+}
+function log(html,cls){const l=$('#log');l.querySelectorAll('.new').forEach(x=>x.classList.remove('new'));const div=document.createElement('div');div.className='new '+(cls||'');div.innerHTML=html;l.prepend(div);}
+
+function choose(o){
+  if(S.moving||S.over) return;
+  const opts=options(), j=S.rule.judge(opts,S);
+  let verdict;
+  if(j==='honor'){S.honor++;verdict='on your honor';}
+  else if(j==='any'||j.length===0){S.free++;verdict='free';}
+  else if(j.some(x=>x.e.id===o.e.id)){S.obeyed++;verdict='kept the rule';}
+  else {S.broke++;verdict='broke the rule';}
+  const cls=verdict==='broke the rule'?'no':verdict==='kept the rule'?'ok':'';
+  log(`${S.steps+1}. ${turnLabel(o)}, ${o.e.thing}. <span class="${cls}">${verdict}</span>`);
+  S.moving={from:S.node,to:o.other,e:o.e,t0:performance.now(),dur:Math.max(280,o.e.len*5)};
+  S.prev=S.node; S.heading=o.ang;
+  [...document.querySelectorAll('.opt')].forEach(b=>b.disabled=true);
+}
+function arrive(){
+  const m=S.moving; S.moving=null;
+  S.node=m.to; S.path.push(m.to); S.segs.push({e:m.e.id,from:m.from,to:m.to,k:S.segs.length});
+  S.walked.set(m.e.id,(S.walked.get(m.e.id)||0)+1);
+  S.seen.add(m.to); S.steps++; S.blocks+=m.e.len/CELL; S.soundSum+=m.e.sound;
+  const d=city.nodes[m.to].d;
+  if(d!==S.districtSeq[S.districtSeq.length-1]){S.districtSeq.push(d); const D=city.districts[d]; log(`You drift into <b>${D.name}</b>. It feels ${D.type.mood}.`);}
+  S.ruleLeft--;
+  if(S.steps===30) log('<i>You have drifted a long way. Stop whenever you like.</i>');
+  if(S.steps>=90){endGame();return;}
+  if(S.ruleLeft<=0) drawRule(); else refresh();
+}
+
+/* ---------- map drawing ---------- */
+const cv=$('#map'), ctx=cv.getContext('2d');
+let scale=1, cam={x:W/2,y:H/2,z:1};
+function resize(){
+  const r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); scale=cv.width/W;
+}
+function nodePos(id){return city.nodes[id];}
+function playerPos(){
+  if(!S.moving) return nodePos(S.node);
+  const m=S.moving, t=clamp((performance.now()-m.t0)/m.dur), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+  const A=nodePos(m.from),B=nodePos(m.to); return {x:A.x+(B.x-A.x)*e,y:A.y+(B.y-A.y)*e,t};
+}
+function wobble(g,A,B,k){
+  const dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,px=-dy/L,py=dx/L,off=(hash(k)-.5)*11;
+  g.quadraticCurveTo((A.x+B.x)/2+px*off,(A.y+B.y)/2+py*off,B.x,B.y);
+}
+function drawTrail(g,partial){
+  g.save(); g.strokeStyle=RED; g.lineWidth=3.6; g.lineCap='round'; g.lineJoin='round'; g.globalAlpha=.92;
+  S.segs.forEach(s=>{const A=nodePos(s.from),B=nodePos(s.to);g.beginPath();g.moveTo(A.x,A.y);wobble(g,A,B,s.k+1);g.stroke();});
+  if(partial){const A=nodePos(S.moving.from);g.beginPath();g.moveTo(A.x,A.y);g.lineTo(partial.x,partial.y);g.stroke();}
+  g.restore();
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!city||!S) return;
+  const p=playerPos();
+  if(S.moving&&p.t>=1) arrive();
+  const Z=cv.getBoundingClientRect().width<600?2:1, half=W/(2*Z);
+  const tx=clamp(p.x,half,W-half), ty=clamp(p.y,half,H-half);
+  cam.z=Z; cam.x+= (tx-cam.x)*.12; cam.y+=(ty-cam.y)*.12;
+  if(Z===1){cam.x=W/2;cam.y=H/2;}
+  const sc=scale*Z;
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=PAPER; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(sc,0,0,sc,-(cam.x-half)*sc,-(cam.y-half)*sc);
+  ctx.fillStyle=PAPER; ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=.07; ctx.drawImage(city.canvas,0,0,W,H); ctx.globalAlpha=1;
+  // revealed areas
+  ctx.save(); ctx.beginPath();
+  S.seen.forEach(id=>{const n=nodePos(id);ctx.moveTo(n.x+FOG_R,n.y);ctx.arc(n.x,n.y,FOG_R,0,Math.PI*2);});
+  ctx.moveTo(p.x+FOG_R,p.y); ctx.arc(p.x,p.y,FOG_R,0,Math.PI*2);
+  ctx.clip(); ctx.drawImage(city.canvas,0,0,W,H); ctx.restore();
+  // district labels for visited districts
+  ctx.font='600 11px ui-monospace,Menlo,monospace'; ctx.textAlign='center';
+  new Set(S.districtSeq).forEach(di=>{
+    const d=city.districts[di], ns=[...S.seen].filter(id=>city.nodes[id].d===di).map(nodePos);
+    if(!ns.length) return;
+    const cx=ns.reduce((a,n)=>a+n.x,0)/ns.length, cy=ns.reduce((a,n)=>a+n.y,0)/ns.length;
+    const label=d.name.toUpperCase().split('').join(' '); const w=ctx.measureText(label).width+12;
+    ctx.fillStyle='rgba(251,248,242,.85)'; ctx.fillRect(cx-w/2,cy-26,w,16);
+    ctx.fillStyle=INK; ctx.fillText(label,cx,cy-14);
+  });
+  drawTrail(ctx,S.moving?p:null);
+  // options as numbered markers
+  if(!S.moving&&!S.over){
+    options().forEach((o,k)=>{
+      const A=nodePos(S.node),B=nodePos(o.other),x=A.x+(B.x-A.x)*.5,y=A.y+(B.y-A.y)*.5;
+      ctx.fillStyle=CARD; ctx.strokeStyle=INK; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(x,y,11,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=RED; ctx.font='700 13px ui-monospace,Menlo,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(k+1,x,y+.5);
+      ctx.textBaseline='alphabetic';
+    });
+  }
+  // player
+  const pulse=1+.18*Math.sin(now/300);
+  ctx.fillStyle='rgba(212,47,30,.18)'; ctx.beginPath(); ctx.arc(p.x,p.y,13*pulse,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=RED; ctx.strokeStyle=INK; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(p.x,p.y,6.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  // frame
+  ctx.strokeStyle=INK; ctx.lineWidth=1; ctx.strokeRect(14,14,W-28,H-28);
+}
+cv.addEventListener('click',ev=>{
+  if(!S||S.moving||S.over) return;
+  const r=cv.getBoundingClientRect(), half=W/(2*cam.z), x=cam.x-half+(ev.clientX-r.left)/r.width*W/cam.z, y=cam.y-half+(ev.clientY-r.top)/r.height*H/cam.z;
+  let best=null,bd=40;
+  options().forEach(o=>{const A=nodePos(S.node),B=nodePos(o.other);for(const t of [.35,.5,.7,1]){const d=Math.hypot(A.x+(B.x-A.x)*t-x,A.y+(B.y-A.y)*t-y);if(d<bd){bd=d;best=o;}}});
+  if(best) choose(best);
+});
+document.addEventListener('keydown',ev=>{
+  if(!S||S.over||!$('#intro').classList.contains('hidden')) return;
+  const k=parseInt(ev.key,10);
+  if(k>=1){const o=options()[k-1]; if(o) choose(o);}
+  else if(ev.key==='r'||ev.key==='R') refuse();
+  else if((ev.key==='s'||ev.key==='S')&&S.steps>=3) endGame();
+});
+function refuse(){if(S.moving||S.over)return;S.refusals++;log(`You refuse “${S.rule.text}”`,'no');drawRule();}
+$('#refuse').onclick=refuse;
+$('#stop').onclick=()=>endGame();
+
+/* ---------- the record ---------- */
+function endGame(){
+  S.over=true;
+  drawNaked();
+  const steps=S.steps, D=city.districts;
+  const uniq=[...new Set(S.districtSeq)];
+  const judged=S.obeyed+S.broke;
+  $('#dl').innerHTML=[
+    ['City',`№ ${city.seed}`],['Turns',steps],['Distance',`${S.blocks.toFixed(1)} blocks`],
+    ['Rules kept',`${S.obeyed} of ${judged}`],['Rules broken',S.broke],['Rules refused',S.refusals],
+    ['On your honor',S.honor],['Ambiances',uniq.length]
+  ].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  const lines=[];
+  if(judged>0&&S.broke>S.obeyed) lines.push('You broke more rules than you kept.');
+  else if(S.refusals>=3) lines.push('You refused often. That counts as a way of walking too.');
+  else if(judged>0) lines.push('Mostly, you did as you were told.');
+  const avg=steps?S.soundSum/steps:0;
+  if(avg>.6) lines.push('You drifted toward noise.'); else if(avg<.35) lines.push('You drifted toward quiet.'); else lines.push('You kept to the middle volume of things.');
+  const spec=D.findIndex(d=>d.key==='spectacle');
+  const inSpec=S.path.filter(id=>city.nodes[id].d===spec).length/S.path.length;
+  if(inSpec>.3) lines.push(`${D[spec].name} kept pulling you back.`);
+  else if(inSpec===0) lines.push(`You never set foot in ${D[spec].name}.`);
+  const repeats=[...S.walked.values()].filter(v=>v>1).length;
+  if(repeats>2) lines.push(`You walked ${repeats} streets more than once.`);
+  if(uniq.length===1) lines.push(`You never left ${D[uniq[0]].name}.`);
+  $('#reading').innerHTML=lines.map(l=>`<p>${l}</p>`).join('');
+  $('#places').innerHTML='Route through: '+S.districtSeq.map(i=>D[i].name).join(' → ');
+  $('#end').classList.remove('hidden');
+}
+function drawNaked(){
+  const c=$('#naked'), K=2; c.width=W*K; c.height=H*K; const g=c.getContext('2d'); g.setTransform(K,0,0,K,0,0);
+  g.fillStyle=PAPER; g.fillRect(0,0,W,H);
+  for(let i=0;i<2500;i++){g.fillStyle=`rgba(0,0,0,${hash(i)*.05})`;g.fillRect(hash(i*3.1)*W,hash(i*7.7)*H,1,1);}
+  const all=[...S.seen].map(nodePos), C={x:all.reduce((a,n)=>a+n.x,0)/all.length,y:all.reduce((a,n)=>a+n.y,0)/all.length};
+  const fr=new Map();
+  S.path.forEach(id=>{const d=city.nodes[id].d; if(!fr.has(d)) fr.set(d,{d,nodes:new Set()}); fr.get(d).nodes.add(id);});
+  const frags=[...fr.values()];
+  const minx=Math.min(...all.map(n=>n.x)),maxx=Math.max(...all.map(n=>n.x)),miny=Math.min(...all.map(n=>n.y)),maxy=Math.max(...all.map(n=>n.y));
+  const span=Math.max(maxx-minx,maxy-miny)+120, z=clamp(430/span,.6,1.9), R=58;
+  frags.forEach((f,i)=>{
+    const ns=[...f.nodes].map(nodePos); f.c={x:ns.reduce((a,n)=>a+n.x,0)/ns.length,y:ns.reduce((a,n)=>a+n.y,0)/ns.length};
+    f.ns=ns; f.r=Math.max(...ns.map(n=>dist(n,f.c)))+R;
+    const spread=frags.length>1?1.8:1;
+    f.D={x:(f.c.x-C.x)*z*spread+(hash(f.d*5+city.seed)-.5)*50,y:(f.c.y-C.y)*z*spread+(hash(f.d*9+city.seed)-.5)*50};
+    f.rot=(hash(f.d*13+city.seed)-.5)*.32;
+  });
+  // fit everything into the sheet
+  const bx0=Math.min(...frags.map(f=>f.D.x-f.r*z)),bx1=Math.max(...frags.map(f=>f.D.x+f.r*z));
+  const by0=Math.min(...frags.map(f=>f.D.y-f.r*z)),by1=Math.max(...frags.map(f=>f.D.y+f.r*z));
+  const avW=W-100,avH=H-210, k=Math.min(1,avW/(bx1-bx0),avH/(by1-by0));
+  const ox=W/2-(bx0+bx1)/2*k, oy=120+avH/2-(by0+by1)/2*k;
+  g.save(); g.translate(ox,oy); g.scale(k,k);
+  frags.forEach(f=>{
+    g.save(); g.translate(f.D.x,f.D.y); g.rotate(f.rot); g.scale(z,z); g.translate(-f.c.x,-f.c.y);
+    g.beginPath(); f.ns.forEach(n=>{g.moveTo(n.x+R,n.y);g.arc(n.x,n.y,R,0,Math.PI*2);});
+    g.save(); g.shadowColor='rgba(0,0,0,.28)'; g.shadowBlur=14/z; g.shadowOffsetX=3/z; g.shadowOffsetY=6/z; g.fillStyle=PAPER; g.fill(); g.restore();
+    g.clip(); g.drawImage(city.canvas,0,0,W,H);
+    g.strokeStyle=INK; g.setLineDash([3,4]); g.lineWidth=2; g.lineCap='round';
+    S.segs.forEach(s=>{if(f.nodes.has(s.from)&&f.nodes.has(s.to)){const A=nodePos(s.from),B=nodePos(s.to);g.beginPath();g.moveTo(A.x,A.y);wobble(g,A,B,s.k+1);g.stroke();}});
+    g.restore();
+  });
+  // arrows between ambiances: one per direction, thicker the more often you crossed
+  const seq=S.districtSeq, moves=new Map();
+  for(let i=0;i<seq.length-1;i++){const key=seq[i]+'>'+seq[i+1]; moves.set(key,(moves.get(key)||0)+1);}
+  moves.forEach((count,key)=>{
+    const [da,db]=key.split('>').map(Number), a=fr.get(da), b=fr.get(db);
+    const A=a.D,B=b.D,dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+    const bend=45+(hash(da*31+db*17)*25);
+    const s={x:A.x+ux*28,y:A.y+uy*28}, e={x:B.x-ux*34,y:B.y-uy*34};
+    const cp={x:(s.x+e.x)/2-uy*bend,y:(s.y+e.y)/2+ux*bend};
+    const lw=Math.min(18,6+count*3);
+    g.strokeStyle=RED; g.globalAlpha=.9; g.lineWidth=lw; g.lineCap='round'; g.setLineDash([]);
+    g.beginPath(); g.moveTo(s.x,s.y); g.quadraticCurveTo(cp.x,cp.y,e.x,e.y); g.stroke();
+    const tx=e.x-cp.x,ty=e.y-cp.y,tl=Math.hypot(tx,ty)||1,hx=tx/tl,hy=ty/tl,hs=16+lw;
+    g.fillStyle=RED; g.beginPath(); g.moveTo(e.x+hx*hs*.7,e.y+hy*hs*.7); g.lineTo(e.x-hx*hs*.6-hy*hs*.75,e.y-hy*hs*.6+hx*hs*.75); g.lineTo(e.x-hx*hs*.6+hy*hs*.75,e.y-hy*hs*.6-hx*hs*.75); g.closePath(); g.fill();
+    if(count>1){g.globalAlpha=1;const mx=.25*s.x+.5*cp.x+.25*e.x,my=.25*s.y+.5*cp.y+.25*e.y;g.fillStyle=INK;g.beginPath();g.arc(mx,my,11,0,Math.PI*2);g.fill();g.fillStyle=PAPER;g.font='700 11px ui-monospace,Menlo,monospace';g.textAlign='center';g.textBaseline='middle';g.fillText('×'+count,mx,my+.5);g.textBaseline='alphabetic';}
+    g.globalAlpha=1;
+  });
+  // labels
+  frags.forEach(f=>{
+    const name=city.districts[f.d].name.toUpperCase();
+    g.save(); g.translate(f.D.x,f.D.y+f.r*z*.78); g.rotate(f.rot*.6);
+    g.font='700 12px ui-monospace,Menlo,monospace'; g.textAlign='center'; const w=g.measureText(name).width+14;
+    g.fillStyle=INK; g.fillRect(-w/2,-12,w,18); g.fillStyle=PAPER; g.fillText(name,0,1);
+    g.restore();
+  });
+  g.restore();
+  // sheet text
+  g.fillStyle=INK; g.textAlign='left';
+  g.font='italic 46px Georgia,"Times New Roman",serif'; g.fillText('Dérive',34,70);
+  g.font='12px ui-monospace,Menlo,monospace'; g.fillStyle='#6f675d';
+  g.fillText(`CITY № ${city.seed}  ·  A PSYCHOGEOGRAPHIC RECORD`,36,94);
+  g.fillText(`${S.steps} TURNS  ·  ${S.blocks.toFixed(1)} BLOCKS  ·  ${new Set(S.districtSeq).size} AMBIANCES  ·  ${S.obeyed} RULES KEPT, ${S.broke} BROKEN, ${S.refusals} REFUSED`,36,H-34);
+  g.textAlign='right'; g.fillStyle=RED; g.font='700 12px ui-monospace,Menlo,monospace'; g.fillText('CLUMSY.HORSE',W-36,94);
+  g.strokeStyle=INK; g.lineWidth=1; g.strokeRect(14,14,W-28,H-28);
+}
+$('#download').onclick=()=>{const a=document.createElement('a');a.download=`derive-${city.seed}.png`;a.href=$('#naked').toDataURL('image/png');a.click();};
+$('#again').onclick=()=>{$('#end').classList.add('hidden');newGame();};
+$('#fresh').onclick=()=>{SEED=1000+Math.floor(Math.random()*8999);city=genCity(SEED);$('#end').classList.add('hidden');newGame();};
+$('#share').onclick=async ev=>{
+  const u=new URL(location.href); u.searchParams.set('seed',city.seed);
+  try{await navigator.clipboard.writeText(u.toString());ev.target.textContent='Copied';}catch(e){ev.target.textContent=u.toString();}
+  setTimeout(()=>ev.target.textContent='Copy link to this city',2200);
+};
+
+/* ---------- start ---------- */
+function boot(){city=genCity(SEED);$('#introseed').textContent=`City № ${SEED}. Every number is a different city; share it and someone else can drift the same streets.`;}
+$('#begin').onclick=()=>{$('#intro').classList.add('hidden');newGame();};
+$('#newcity').onclick=()=>{SEED=1000+Math.floor(Math.random()*8999);boot();};
+window.addEventListener('resize',resize);
+boot(); resize(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
