@@ -20,8 +20,8 @@ Each game lives in its own folder as a single self-contained `index.html` (no bu
 In a post, add a Custom HTML block:
 
 ```html
-<iframe src="https://GAMES-URL/derive/" style="width:100%;height:900px;border:0" loading="lazy" title="Dérive"></iframe>
-<p><a href="https://GAMES-URL/derive/">Play full screen →</a></p>
+<iframe src="https://play.clumsy.horse/derive/" style="width:100%;height:900px;border:0" loading="lazy" title="Dérive"></iframe>
+<p><a href="https://play.clumsy.horse/derive/">Play full screen →</a></p>
 ```
 
-Replace `GAMES-URL` with the Pages address (or the custom subdomain once it's connected).
+Games are served at play.clumsy.horse (Cloudflare Pages project `clumsy-horse-games`). The clumsy.horse homepage is a WordPress page (Divi blank template) embedding the current game.
