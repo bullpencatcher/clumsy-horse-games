@@ -1,6 +1,6 @@
 # Clumsy Horse Games
 
-Small browser games published at clumsy.horse.
+Small browser games published at clumsy.horse. Repo: github.com/clumsy-horse/clumsy-horse-games.
 
 Each game lives in its own folder as a single self-contained `index.html` (no build step, no dependencies). Cloudflare Pages serves this repo as-is.
 
